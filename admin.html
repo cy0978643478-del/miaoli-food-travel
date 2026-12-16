@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>山城慢旅・苗栗｜後台管理</title>
+<style>
+body{margin:0;font-family:"Noto Sans TC",system-ui,sans-serif;background:#fbfaf7;color:#22301f;line-height:1.6}
+.wrap{max-width:760px;margin:0 auto;padding:24px 18px 60px}
+.card{background:#fff;border:1px solid #e3e0d4;border-radius:16px;padding:22px;margin:16px 0;box-shadow:0 8px 24px rgba(30,70,51,.08)}
+h1{font-size:1.6rem;margin:8px 0}h2{font-size:1.15rem;margin:0 0 12px}
+label{display:block;font-weight:700;margin:12px 0 4px}
+input,textarea{width:100%;box-sizing:border-box;padding:12px;border:1px solid #ccc;border-radius:10px;font:inherit}
+button{min-height:46px;border:0;border-radius:999px;padding:11px 24px;font-weight:700;cursor:pointer;background:#1e4633;color:#fff;margin:14px 8px 0 0}
+button.ghost{background:#eef3ec;color:#22301f}
+.note{color:#5d6b58;font-size:.92rem}.err{color:#b4502e;font-weight:700}.ok{color:#2c6e4f;font-weight:700}
+.place{border-top:1px solid #eee;padding:14px 0}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:560px){.row{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>🌿 山城慢旅・苗栗 後台</h1>
+<p class="note">簡單版後台：修改會存在你目前使用的這台裝置瀏覽器裡，同一台裝置打開網站就會看到修改後的內容。換裝置或給訪客看，需要之後升級正式版後台。</p>
+
+<div class="card" id="login-card">
+<h2 id="login-title">管理員登入</h2>
+<p class="note" id="login-note"></p>
+<label>帳號</label><input id="user" autocomplete="username">
+<label>密碼</label><input id="pass" type="password" autocomplete="current-password">
+<div id="confirm-wrap" style="display:none"><label>再輸入一次密碼</label><input id="pass2" type="password" autocomplete="new-password"></div>
+<button id="login-btn">登入</button>
+<p class="err" id="login-err"></p>
+</div>
+
+<div id="panel" style="display:none">
+<div class="card">
+<h2>網站公告</h2>
+<label>公告文字（會顯示在網站最上方，留空就不顯示）</label>
+<textarea id="announce" rows="2" placeholder="例如：草莓季開跑，歡迎預約行程！"></textarea>
+</div>
+<div class="card">
+<h2>景點與美食（可改名稱、介紹、預估花費、停留時間）</h2>
+<div id="places"></div>
+</div>
+<button id="save">儲存修改</button>
+<button class="ghost" id="reset">恢復預設內容</button>
+<button class="ghost" id="logout">登出</button>
+<p class="ok" id="msg"></p>
+<p><a href="./">← 回到網站首頁看修改結果</a></p>
+</div>
+</div>
+<script>
+var PLACES=[
+["shengxing","勝興車站",300,1.5],["longteng","龍騰斷橋",0,1],["sanyi","三義木雕博物館",150,1.5],
+["nanzhuang","南庄老街・桂花巷",400,2.5],["mingde","明德水庫・日新島",200,2],["feiniu","飛牛牧場",450,3],
+["haowangjiao","後龍好望角",0,1],["taian","泰安溫泉",800,3],["leicha","客家擂茶",250,1],
+["bantiao","客家粄條",120,0.75],["hakkafood","客家菜・鹹豬肉",450,1.25],["strawberry","大湖草莓",400,1.5],
+["gongguan","公館紅棗",300,1],["tung","桐花步道",0,1.5]];
+function hash(s){var h=0;for(var i=0;i<s.length;i++){h=((h<<5)-h+s.charCodeAt(i))|0}return 'h'+h}
+var cred=null;try{cred=JSON.parse(localStorage.getItem('miaoli_admin_cred')||'null')}catch(e){}
+var first=!cred;
+if(first){document.getElementById('login-title').textContent='第一次使用：設定管理員帳號密碼';
+document.getElementById('login-note').textContent='請自己設定一組帳號和密碼，之後登入後台就用這一組。請記好，忘記了只能清除瀏覽器資料重新設定。';
+document.getElementById('confirm-wrap').style.display='block';
+document.getElementById('login-btn').textContent='設定完成，進入後台';}
+function showPanel(){
+document.getElementById('login-card').style.display='none';
+document.getElementById('panel').style.display='block';
+var o={};try{o=JSON.parse(localStorage.getItem('miaoli_admin_overrides')||'{}')}catch(e){}
+document.getElementById('announce').value=o.announce||'';
+var box=document.getElementById('places');box.innerHTML='';
+PLACES.forEach(function(p){
+var e=(o.places&&o.places[p[0]])||{};
+var d=document.createElement('div');d.className='place';
+d.innerHTML='<label>名稱</label><input data-id="'+p[0]+'" data-f="name" value="">'+
+'<div class="row"><div><label>預估花費（元）</label><input type="number" min="0" data-id="'+p[0]+'" data-f="budget"></div>'+
+'<div><label>停留時間（小時）</label><input type="number" min="0" step="0.25" data-id="'+p[0]+'" data-f="hours"></div></div>'+
+'<label>介紹（留空用預設）</label><textarea rows="2" data-id="'+p[0]+'" data-f="desc"></textarea>';
+box.appendChild(d);
+d.querySelector('[data-f=name]').value=e.name||p[1];
+d.querySelector('[data-f=budget]').value=(e.budget!==undefined?e.budget:p[2]);
+d.querySelector('[data-f=hours]').value=(e.hours!==undefined?e.hours:p[3]);
+d.querySelector('[data-f=desc]').value=e.desc||'';
+});
+}
+document.getElementById('login-btn').onclick=function(){
+var u=document.getElementById('user').value.trim(),p=document.getElementById('pass').value;
+var err=document.getElementById('login-err');
+if(!u||!p){err.textContent='請輸入帳號和密碼。';return}
+if(first){
+if(p.length<6){err.textContent='密碼至少 6 個字元。';return}
+if(p!==document.getElementById('pass2').value){err.textContent='兩次密碼不一樣，請重新輸入。';return}
+localStorage.setItem('miaoli_admin_cred',JSON.stringify({u:u,h:hash(u+':'+p)}));
+sessionStorage.setItem('miaoli_admin_login','1');showPanel();
+}else{
+if(u===cred.u&&hash(u+':'+p)===cred.h){sessionStorage.setItem('miaoli_admin_login','1');showPanel();}
+else err.textContent='帳號或密碼不正確。';
+}};
+if(sessionStorage.getItem('miaoli_admin_login')==='1'&&cred)showPanel();
+document.getElementById('save').onclick=function(){
+var o={announce:document.getElementById('announce').value.trim(),places:{}};
+document.querySelectorAll('#places [data-id]').forEach(function(el){
+var id=el.getAttribute('data-id'),f=el.getAttribute('data-f');
+o.places[id]=o.places[id]||{};o.places[id][f]=el.value.trim();
+});
+localStorage.setItem('miaoli_admin_overrides',JSON.stringify(o));
+document.getElementById('msg').textContent='已儲存！回到網站首頁重新整理就能看到修改。';
+};
+document.getElementById('reset').onclick=function(){
+localStorage.removeItem('miaoli_admin_overrides');showPanel();
+document.getElementById('msg').textContent='已恢復預設內容。';
+};
+document.getElementById('logout').onclick=function(){
+sessionStorage.removeItem('miaoli_admin_login');location.reload();
+};
+</script>
+</body>
+</html>
